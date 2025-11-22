@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Provecto – Расходные материалы</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Roboto', sans-serif; }
+body { background:#f5f5f5; color:#333; line-height:1.5; }
+header { background:#fff; padding:10px 20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); position:sticky; top:0; z-index:100; }
+.logo { font-family:'Inter', sans-serif; font-weight:700; font-size:1.5rem; color:#1e40af; display:inline-block; }
+.logo-slogan { font-size:0.9rem; color:#555; margin-left:10px; display:inline-block; vertical-align:middle; }
+nav ul { display:flex; gap:20px; list-style:none; flex-wrap:wrap; margin-top:5px; }
+nav ul li a { padding:5px 10px; transition:0.3s; cursor:pointer; }
+nav ul li a:hover, nav ul li a.active { background:#1e40af; color:#fff; border-radius:5px; }
+.container { max-width:1200px; margin:20px auto; padding:0 20px; }
+.products { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:20px; }
+.product-card { background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1); display:flex; flex-direction:column; }
+.product-card img { width:100%; aspect-ratio:1.5; object-fit:cover; }
+.product-content { padding:15px; flex:1; display:flex; flex-direction:column; }
+.product-content h3 { font-family:'Inter', sans-serif; font-size:1.1rem; margin-bottom:5px; color:#1e40af; }
+.product-content .price { font-weight:700; font-size:1rem; margin:5px 0; }
+.product-content button { padding:8px 12px; border:none; border-radius:5px; cursor:pointer; background:#1e40af; color:#fff; transition:0.3s; }
+.product-content button:hover { background:#2563eb; }
+#cartBox { position:fixed; top:20px; right:20px; background:#fff; border-radius:10px; padding:10px 15px; box-shadow:0 2px 8px rgba(0,0,0,0.2); cursor:pointer; z-index:200; }
+#cartList { position:fixed; right:20px; top:70px; width:360px; max-height:80vh; overflow-y:auto; background:#fff; border-radius:10px; padding:15px; box-shadow:0 2px 10px rgba(0,0,0,0.3); display:none; z-index:200; }
+#cartList h2 { font-size:1.2rem; margin-bottom:10px; }
+.cart-item { border-bottom:1px solid #ddd; padding:8px 0; display:flex; justify-content:space-between; align-items:center; }
+.cart-controls { display:flex; gap:5px; margin-left:5px; }
+.cart-controls button { padding:2px 5px; font-size:0.9rem; }
+.checkout-btn { margin-top:10px; width:100%; padding:10px; border:none; background:#1e40af; color:#fff; border-radius:5px; cursor:pointer; }
+#excelLoader { margin:20px 0; padding:15px; background:#fff; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.12); }
+#excelError { color:red; margin-top:5px; font-size:14px; }
+#excelSuccess { color:green; margin-top:5px; font-size:14px; }
+#requestForm { display:none; margin-top:20px; background:#fff; padding:15px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.1); }
+#requestForm input, #requestForm textarea { width:100%; padding:5px; margin-top:5px; margin-bottom:10px; }
+#requestForm button { padding:8px 12px; background:#1e40af; color:#fff; border:none; border-radius:5px; cursor:pointer; }
+#contactStatus { margin-top:5px; font-weight:700; color:green; }
+</style>
+</head>
+<body>
+
+<header>
+<div class="container">
+<div class="logo">Provecto</div>
+<div class="logo-slogan">Точные решения для вашего производства</div>
+<nav>
+<ul id="navTabs">
+  <li><a class="tabLink active" data-tab="main">Главная</a></li>
+  <li><a class="tabLink" data-tab="pvc">Пильные диски PVC/ALM</a></li>
+  <li><a class="tabLink" data-tab="metal-cut">Диски отрезные</a></li>
+  <li><a class="tabLink" data-tab="metal-under">Диски подрезные</a></li>
+  <li><a class="tabLink" data-tab="freze">Фрезы</a></li>
+  <li><a class="tabLink" data-tab="sverla">Сверла</a></li>
+  <li><a class="tabLink" data-tab="knife">Ножи</a></li>
+  <li><a class="tabLink" data-tab="contact">Контакты</a></li>
+  <li><a class="tabLink" data-tab="request">Запрос</a></li>
+</ul>
+</nav>
+</div>
+</header>
+
+<main class="container">
+<div id="excelLoader">
+ <h3>Загрузка товаров из Excel</h3>
+ <input type="file" id="fileInput" accept=".xlsx,.xls" />
+ <p style="margin-top:10px; font-size:14px; color:#555;">Формат таблицы: <b>name | type | country | price | img</b></p>
+ <div id="excelError"></div>
+ <div id="excelSuccess"></div>
+</div>
+
+<div id="contentArea">
+<p>Добро пожаловать в <b>Provecto</b> – выберите категорию товаров выше.</p>
+</div>
+
+<div id="requestForm">
+  <h3>Отправить запрос</h3>
+  <label>Ваше имя:<br><input type="text" id="contactName"></label>
+  <label>Email / Телефон:<br><input type="text" id="contactEmail"></label>
+  <label>Сообщение:<br><textarea id="contactMessage" rows="5"></textarea></label>
+  <button id="sendContactBtn">Отправить</button>
+  <div id="contactStatus"></div>
+</div>
+
+</main>
+
+<div id="cartBox">Корзина: <span id="cartCount">0</span></div>
+<div id="cartList"></div>
+
+<script>
+let cart = JSON.parse(localStorage.getItem('cart'))||[];
+let productsData = JSON.parse(localStorage.getItem('productsData'))||[];
+
+const navTabs = document.getElementById('navTabs');
+const contentArea = document.getElementById('contentArea');
+const cartBox = document.getElementById('cartBox');
+const cartList = document.getElementById('cartList');
+const excelError = document.getElementById('excelError');
+const excelSuccess = document.getElementById('excelSuccess');
+const requestForm = document.getElementById('requestForm');
+
+function saveCart(){ localStorage.setItem('cart', JSON.stringify(cart)); }
+function updateCartCount(){ document.getElementById('cartCount').innerText = cart.reduce((acc,item)=>acc+(item.qty||1),0); }
+function renderCart(){
+  if(cart.length===0){ cartList.innerHTML="<h2>Корзина пуста</h2>"; return; }
+  let html='<h2>Корзина</h2>';
+  cart.forEach((item,i)=>{
+    html+=`<div class="cart-item">
+      <span><b>${item.name}</b> (${item.qty||1})</span>
+      <span>${item.price*(item.qty||1)} руб.
+        <span class="cart-controls">
+          <button data-action="dec" data-index="${i}">-</button>
+          <button data-action="inc" data-index="${i}">+</button>
+          <button data-action="remove" data-index="${i}">x</button>
+        </span>
+      </span>
+    </div>`;
+  });
+  html+='<button class="checkout-btn">Оформить заказ</button>';
+  cartList.innerHTML=html;
+  cartList.querySelectorAll('.cart-controls button').forEach(btn=>{
+    const i = btn.dataset.index; const action=btn.dataset.action;
+    btn.addEventListener('click',()=>{ 
+      if(action==='inc') cart[i].qty=(cart[i].qty||1)+1;
+      if(action==='dec'){ cart[i].qty=(cart[i].qty||1)-1; if(cart[i].qty<1) cart.splice(i,1); }
+      if(action==='remove') cart.splice(i,1);
+      updateCartCount(); saveCart(); renderCart();
+    });
+  });
+}
+
+cartBox.addEventListener('click',()=>{ cartList.style.display = cartList.style.display==='block'?'none':'block'; });
+function addToCart(item){ const existing = cart.find(i=>i.name===item.name); if(existing) existing.qty=(existing.qty||1)+1; else cart.push({...item, qty:1}); updateCartCount(); saveCart(); renderCart(); }
+
+document.getElementById('fileInput').addEventListener('change',handleFile,false);
+function handleFile(e){
+  const file=e.target.files[0]; excelError.textContent=''; excelSuccess.textContent='';
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=new Uint8Array(e.target.result);
+      const workbook=XLSX.read(data,{type:'array'});
+      const sheet=workbook.Sheets[workbook.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(sheet,{defval:''});
+      if(json.length===0) throw 'Пустой файл';
+      const required=['name','type','country','price','img'];
+      if(json.some(r=>!required.every(k=>k in r))) throw 'Некорректные колонки';
+      productsData=json.map(p=>({name:p.name,type:p.type,country:p.country,price:Number(p.price)||0,img:p.img}));
+      localStorage.setItem('productsData', JSON.stringify(productsData));
+      generateTabs();
+      excelSuccess.textContent='Товары успешно загружены!';
+      contentArea.innerHTML="<p>Выберите категорию товаров выше.</p>";
+    }catch(err){ excelError.textContent=err; }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function generateTabs(){
+  const existingTabs = Array.from(navTabs.querySelectorAll('a')).map(a=>a.dataset.tab);
+  const types = [...new Set(productsData.map(p=>p.type))];
+  types.forEach(t=>{
+    if(!existingTabs.includes(t)){
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.classList.add('tabLink');
+      a.dataset.tab=t;
+      a.textContent=t;
+      li.appendChild(a);
+      navTabs.appendChild(li);
+    }
+  });
+  initTabs();
+}
+
+function initTabs(){
+  document.querySelectorAll('.tabLink').forEach(tab=>{
+    tab.addEventListener('click',()=>{
+      document.querySelectorAll('.tabLink').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const type=tab.dataset.tab;
+      requestForm.style.display='none';
+      if(type==='main') contentArea.innerHTML="<p>Добро пожаловать в <b>Provecto</b> – выберите категорию товаров выше.</p>";
+      else if(type==='request') { contentArea.innerHTML=''; requestForm.style.display='block'; }
+      else displayProducts(type);
+    });
+  });
+}
+
+function displayProducts(type){
+  const filtered=productsData.filter(p=>p.type===type);
+  if(filtered.length===0){ contentArea.innerHTML="<p>Товары для этой категории пока не добавлены.</p>"; return; }
+  const html=filtered.map(p=>`
+    <div class="product-card">
+      <img src="${p.img||'images/no_image.jpg'}" alt="${p.name}" onerror="this.src='images/no_image.jpg'">
+      <div class="product-content">
+        <h3>${p.name}</h3>
+        <div>Производитель: ${p.country||'-'}</div>
+        <div class="price">${p.price} руб.</div>
+        <button class="addCartBtn">В корзину</button>
+      </div>
+    </div>`).join('');
+  contentArea.innerHTML=`<div class="products">${html}</div>`;
+  document.querySelectorAll('.addCartBtn').forEach((btn,i)=>{ btn.addEventListener('click',()=>addToCart(filtered[i])); });
+}
+
+document.getElementById('sendContactBtn').addEventListener('click',()=>{
+  const name=document.getElementById('contactName').value.trim();
+  const email=document.getElementById('contactEmail').value.trim();
+  const msg=document.getElementById('contactMessage').value.trim();
+  if(!name||!email||!msg){ alert("Заполните все поля!"); return; }
+  document.getElementById('contactStatus').textContent="Форма заполнена! Отправка пока отключена.";
+  document.getElementById('contactName').value='';
+  document.getElementById('contactEmail').value='';
+  document.getElementById('contactMessage').value='';
+});
+
+updateCartCount(); renderCart(); generateTabs();
+</script>
+
+</body>
+</html>
